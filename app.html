@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>USD to INR Converter</title>
+  <style>
+    table {
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+
+    th, td {
+      border: 1px solid #999;
+      padding: 0.5rem 0.75rem;
+      text-align: right;
+    }
+
+    th {
+      text-align: left;
+    }
+
+    input {
+      margin: 0.25rem 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>USD to INR Converter</h1>
+
+  <label for="usd">Amount in USD:</label><br>
+  <input id="usd" type="number" min="0" step="any" placeholder="e.g. 100">
+
+  <br>
+
+  <label for="inr">Amount in INR:</label><br>
+  <input id="inr" type="number" min="0" step="any" placeholder="e.g. 8350">
+
+  <br><br>
+
+  <label for="rate">Exchange rate (INR per USD):</label><br>
+  <input id="rate" type="number" min="0" step="any" placeholder="e.g. 83.5">
+
+  <br><br>
+
+  <button id="convert">Convert</button>
+  <p id="result" aria-live="polite"></p>
+  <p id="indianResult" aria-live="polite"></p>
+  <p id="unitResult" aria-live="polite"></p>
+  <div id="conversionTable"></div>
+
+  <script>
+    const usdInput = document.getElementById("usd");
+    const inrInput = document.getElementById("inr");
+    const rateInput = document.getElementById("rate");
+    const result = document.getElementById("result");
+    const indianResult = document.getElementById("indianResult");
+    const unitResult = document.getElementById("unitResult");
+    const conversionTable = document.getElementById("conversionTable");
+
+    let lastEdited = "";
+
+    usdInput.addEventListener("input", () => {
+      lastEdited = "usd";
+    });
+
+    inrInput.addEventListener("input", () => {
+      lastEdited = "inr";
+    });
+
+    const internationalFormatter = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    const indianFormatter = new Intl.NumberFormat("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    const unitFormatter = new Intl.NumberFormat("en-IN", {
+      maximumFractionDigits: 2
+    });
+
+    const usdPlainFormatter = new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 2
+    });
+
+    function formatUsdAmount(amount) {
+      if (amount >= 1_000_000_000_000) {
+        return `$${unitFormatter.format(amount / 1_000_000_000_000)} trillion`;
+      }
+
+      if (amount >= 1_000_000_000) {
+        return `$${unitFormatter.format(amount / 1_000_000_000)} billion`;
+      }
+
+      if (amount >= 1_000_000) {
+        return `$${unitFormatter.format(amount / 1_000_000)} million`;
+      }
+
+      return `$${usdPlainFormatter.format(amount)}`;
+    }
+
+    function formatInternationalAmount(amount) {
+      if (amount >= 1_000_000_000_000) {
+        return `₹${unitFormatter.format(amount / 1_000_000_000_000)} trillion`;
+      }
+
+      if (amount >= 1_000_000_000) {
+        return `₹${unitFormatter.format(amount / 1_000_000_000)} billion`;
+      }
+
+      if (amount >= 1_000_000) {
+        return `₹${unitFormatter.format(amount / 1_000_000)} million`;
+      }
+
+      return `₹${internationalFormatter.format(amount)}`;
+    }
+
+    function formatIndianAmount(amount) {
+      if (amount >= 1_000_000_000_000) {
+        return `₹${unitFormatter.format(amount / 1_000_000_000_000)} lakh crore`;
+      }
+
+      if (amount >= 10_000_000) {
+        return `₹${unitFormatter.format(amount / 10_000_000)} crore`;
+      }
+
+      if (amount >= 100_000) {
+        return `₹${unitFormatter.format(amount / 100_000)} lakh`;
+      }
+
+      return `₹${indianFormatter.format(amount)}`;
+    }
+
+    function showConversionTable(rate) {
+      conversionTable.replaceChildren();
+
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+
+      ["USD", "INR (international units)", "INR (Indian units)"].forEach(text => {
+        const th = document.createElement("th");
+        th.textContent = text;
+        headerRow.appendChild(th);
+      });
+
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+
+      for (let amount = 100; amount <= 1_000_000_000_000; amount *= 10) {
+        const inr = amount * rate;
+        const row = document.createElement("tr");
+
+        const usdCell = document.createElement("td");
+        usdCell.textContent = formatUsdAmount(amount);
+
+        const internationalCell = document.createElement("td");
+        internationalCell.textContent = formatInternationalAmount(inr);
+
+        const indianCell = document.createElement("td");
+        indianCell.textContent = formatIndianAmount(inr);
+
+        row.append(usdCell, internationalCell, indianCell);
+        tbody.appendChild(row);
+      }
+
+      table.appendChild(tbody);
+      conversionTable.appendChild(table);
+    }
+
+    document.getElementById("convert").addEventListener("click", () => {
+      result.textContent = "";
+      indianResult.textContent = "";
+      unitResult.textContent = "";
+
+      const rate = Number(rateInput.value);
+      const usdText = usdInput.value.trim();
+      const inrText = inrInput.value.trim();
+
+      if (rateInput.value === "" || !Number.isFinite(rate) || rate <= 0) {
+        result.textContent = "Enter a valid positive exchange rate.";
+        return;
+      }
+
+      if (usdText === "" && inrText === "") {
+        result.textContent = "Enter an amount in either USD or INR.";
+        return;
+      }
+
+      let direction;
+
+      if (usdText !== "" && inrText === "") {
+        direction = "usd";
+      } else if (inrText !== "" && usdText === "") {
+        direction = "inr";
+      } else {
+        direction = lastEdited;
+      }
+
+      if (!direction) {
+        result.textContent =
+          "Enter or edit an amount in USD or INR to choose the conversion direction.";
+        return;
+      }
+
+      let convertedInr;
+
+      if (direction === "usd") {
+        const usd = Number(usdText);
+
+        if (!Number.isFinite(usd) || usd < 0) {
+          result.textContent = "Enter a valid non-negative USD amount.";
+          return;
+        }
+
+        convertedInr = usd * rate;
+        inrInput.value = convertedInr.toFixed(2);
+      } else {
+        const inr = Number(inrText);
+
+        if (!Number.isFinite(inr) || inr < 0) {
+          result.textContent = "Enter a valid non-negative INR amount.";
+          return;
+        }
+
+        convertedInr = inr;
+        usdInput.value = (inr / rate).toFixed(2);
+      }
+
+      result.textContent =
+        `INR (international format): ₹${internationalFormatter.format(convertedInr)}`;
+
+      indianResult.textContent =
+        `INR (Indian format): ₹${indianFormatter.format(convertedInr)}`;
+
+      unitResult.textContent =
+        `Indian-unit equivalent: ${formatIndianAmount(convertedInr)}`;
+
+      showConversionTable(rate);
+    });
+  </script>
+</body>
+</html>
+
